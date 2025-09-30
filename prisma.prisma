@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  username  String? // Optional
+  phonenumber String
+  password  String
+  balance   Float    @default(0)
+  isAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  bets         Bet[]
+  transactions Transaction[]
+  resolutions  Resolution[]  @relation("UserResolutions")
+}
+
+model Market {
+  id          Int         @id @default(autoincrement())
+  title       String
+  description String
+  category    String
+  endTime     DateTime
+  isResolved  Boolean     @default(false)
+  createdAt   DateTime    @default(now())
+
+  createdBy   User        @relation("UserMarkets", fields: [createdById], references: [id])
+  createdById Int
+
+  options     Option[]
+  bets        Bet[]
+  resolution  Resolution?
+
+  tags        Tag[]       @relation("MarketTags")
+}
+
+model Tag {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  markets Market[]
+}
+
+model Option {
+  id        Int      @id @default(autoincrement())
+  label     String
+  market    Market   @relation("MarketOptions", fields: [marketId], references: [id], onDelete: Cascade)
+  marketId  Int
+  odds      Float? // Optional: support for weighted outcomes
+  createdAt DateTime @default(now())
+
+  bets           Bet[]        @relation("OptionBets")
+  resolutionsWon Resolution[] @relation("OptionWinningResolutions")
+}
+
+model Resolution {
+  id              Int      @id @default(autoincrement())
+  market          Market   @relation("MarketResolution", fields: [marketId], references: [id])
+  marketId        Int      @unique
+  winningOption   Option   @relation("OptionWinningResolutions", fields: [winningOptionId], references: [id])
+  winningOptionId Int
+  resolvedBy      User     @relation("UserResolutions", fields: [resolvedById], references: [id])
+  resolvedById    Int
+  resolvedAt      DateTime @default(now())
+}
+
+model Bet {
+  id        Int      @id @default(autoincrement())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  market    Market   @relation("MarketBets", fields: [marketId], references: [id], onDelete: Cascade)
+  marketId  Int
+  option    Option   @relation("OptionBets", fields: [optionId], references: [id])
+  optionId  Int
+  amount    Float
+  createdAt DateTime @default(now())
+}
+
+model Transaction {
+  id        Int             @id @default(autoincrement())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    Int
+  type      TransactionType
+  amount    Float
+  note      String?
+  createdAt DateTime        @default(now())
+}
+
+enum TransactionType {
+  deposit
+  withdrawal
+  win
+  loss
+}
+
+enum MarketStatus {
+  OPEN
+  CLOSED
+  RESOLVED
+}
